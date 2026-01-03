@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Netflix 2.0</title>
+    <style>
+        body { background: #0b0b0b; color: white; font-family: sans-serif; margin: 0; overflow-x: hidden; }
+        header { position: fixed; top: 0; width: 100%; z-index: 100; background: #111; padding: 10px 0; text-align: center; border-bottom: 2px solid #E50914; }
+        h1 { color: #E50914; margin: 0; font-size: 24px; letter-spacing: 2px; }
+        .container { margin-top: 130px; padding: 0 15px; padding-bottom: 50px; }
+        .add-channels { background: #1a1a1a; padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #333; }
+        textarea { width: 100%; height: 60px; background: #0b0b0b; color: #fff; border: 1px solid #444; border-radius: 5px; padding: 10px; box-sizing: border-box; font-size: 16px; }
+        .btn-add { background: #E50914; color: white; border: none; padding: 10px; width: 100%; border-radius: 5px; margin-top: 10px; font-weight: bold; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .movie-card { background: #1a1a1a; border-radius: 5px; overflow: hidden; border: 1px solid #222; }
+        .movie-card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; }
+        #webPlayer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 999; display: none; flex-direction: column; }
+        .player-bar { background: #111; padding: 10px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E50914; }
+        iframe { width: 100%; height: 100%; border: none; background: white; }
+        .close-btn { background: #E50914; color: white; border: none; padding: 5px 15px; border-radius: 5px; font-weight: bold; }
+        .overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); display:none; z-index:200; align-items:center; justify-content:center; }
+        .menu { width: 85%; background: #1a1a1a; padding: 20px; border-radius: 15px; text-align: center; border: 1px solid #E50914; }
+        .btn-link { display:block; background:#333; color:white; padding:12px; margin:10px 0; border-radius:8px; text-decoration:none; width: 100%; border: none; font-size: 16px; font-weight: bold; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>NETFLIX 2.0</h1>
+    <div style="padding: 5px 15px;"><input type="text" id="searchInput" placeholder="Cerca film..." onkeyup="filtra()" style="width:100%; padding:8px; border-radius:5px; border:none; background:#222; color:white;"></div>
+</header>
+<div class="container">
+    <div class="add-channels">
+        <textarea id="channelInput" placeholder="Incolla i tuoi link streaming qui..."></textarea>
+        <button class="btn-add" onclick="aggiungiCanali()">SALVA FONTI STREAMING</button>
+    </div>
+    <div class="grid" id="movieGrid"></div>
+</div>
+<div id="webPlayer">
+    <div class="player-bar"><span id="playerTitle">Streaming...</span><button class="close-btn" onclick="chiudiPlayer()">CHIUDI</button></div>
+    <iframe id="videoFrame" src=""></iframe>
+</div>
+<div id="overlay" class="overlay" onclick="closeMenu()">
+    <div class="menu" onclick="event.stopPropagation()"><h2 id="selectedTitle" style="margin-bottom:15px; color:white;">Scegli Fonte</h2><div id="linksContainer"></div></div>
+</div>
+<script>
+    let movies = [
+        { t: "The Batman", img: "https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T6f4uC3.jpg" },
+        { t: "Interstellar", img: "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6vCU67oYvbpvP.jpg" },
+        { t: "Spider-Man", img: "https://image.tmdb.org/t/p/w500/1g0mXp98SjgY9btU1SKIhkIn0p4.jpg" },
+        { t: "Terrifier 2", img: "https://image.tmdb.org/t/p/w500/86665790.jpg" },
+        { t: "John Wick 4", img: "https://image.tmdb.org/t/p/w500/v79zh7vYvFbu0SGPp5q6mcYvC69.jpg" },
+        { t: "Scream VI", img: "https://image.tmdb.org/t/p/w500/wDW24S7emS6S6S6S6S6S6S6S6S6.jpg" }
+    ];
+    let canali = JSON.parse(localStorage.getItem('netflix2_canali')) || [];
+    function aggiungiCanali() {
+        let input = document.getElementById('channelInput').value;
+        if(input) {
+            input.split('\n').forEach(link => { if(link.trim()) canali.push(link.trim()); });
+            localStorage.setItem('netflix2_canali', JSON.stringify(canali));
+            document.getElementById('channelInput').value = '';
+            alert("Fonti salvate con successo!");
+        }
+    }
+    function displayMovies(list) {
+        document.getElementById('movieGrid').innerHTML = list.map(m => `<div class="movie-card" onclick="openMenu('${m.t.replace(/'/g, "\\'")}')"><img src="${m.img}"></div>`).join('');
+    }
+    function openMenu(title) {
+        document.getElementById('selectedTitle').innerText = title;
+        const container = document.getElementById('linksContainer');
+        container.innerHTML = canali.length > 0 ? canali.map((c, i) => `<button class="btn-link" onclick="apriSito('${c}', '${title}')">FONTE ${i+1}</button>`).join('') : "<p style='color:#ccc'>Aggiungi prima i link sopra!</p>";
+        document.getElementById('overlay').style.display = 'flex';
+    }
+    function apriSito(url, title) {
+        document.getElementById('overlay').style.display = 'none';
+        document.getElementById('playerTitle').innerText = title;
+        document.getElementById('videoFrame').src = url;
+        document.getElementById('webPlayer').style.display = 'flex';
+    }
+    function chiudiPlayer() { document.getElementById('videoFrame').src = ""; document.getElementById('webPlayer').style.display = 'none'; }
+    function closeMenu() { document.getElementById('overlay').style.display = 'none'; }
+    function filtra() {
+        const text = document.getElementById('searchInput').value.toLowerCase();
+        displayMovies(movies.filter(m => m.t.toLowerCase().includes(text)));
+    }
+    displayMovies(movies);
+</script>
+</body>
+</html>
